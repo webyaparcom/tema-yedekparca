@@ -139,6 +139,12 @@
           if (odak) t[i].focus();
         };
         sec(0);
+        /* 3 Ara 2026 (kırık taraması #10): gizli sekmedeki formun gönder düğmesi tetiklenince zorunlu alanlar odaklanamıyordu
+           («An invalid form control … is not focusable»). Gönderim öncesi düğmenin / geçersiz alanın paneli gizliyse o sekme açılır. */
+        p.forEach((x, j) => {
+          x.querySelectorAll("[type=submit]").forEach((b) => b.addEventListener("click", () => { if (x.hidden) sec(j); }));
+          x.addEventListener("invalid", () => { if (x.hidden) sec(j); }, true);
+        });
         t.forEach((x, i) => {
           x.addEventListener("click", () => sec(i));
           x.addEventListener("keydown", (e) => {
@@ -165,6 +171,11 @@
         s.querySelectorAll("form[data-fb-randevu]").forEach((f) => {
           const d = f.dataset;
           s.classList.add(P + "--rjs");
+          /* 3 Ara 2026 (kırık taraması #10): tarayıcının kendi doğrulaması submit olayından ÖNCE koşar ve gizli (adım / seçim
+             yapılmadan açılmayan kişisel alanlar) zorunlu alanlar için «An invalid form control … is not focusable» basıp gönderimi
+             sessizce durdurur. JS varken doğrulama aşağıdaki submit işleyicisinde: doğru adımı açar, görünür ilk geçersiz alanı
+             bildirir. JS yoksa novalidate konmaz (tüm alanlar görünür, tarayıcı doğrulaması aynen). */
+          f.noValidate = true;
           const gunler = String(d.gunler || "1,2,3,4,5,6,7").split(",").map(Number);
           const kapali = String(d.kapali || "").split(",").filter(Boolean);
           const acikMi = (t) => gunler.includes(isoGun(t)) && !kapali.includes(iso(t));
@@ -319,7 +330,8 @@
             if (!f.checkValidity()) {
               const k = [...f.elements].find((x) => x.willValidate && !x.checkValidity());
               if (k && adimlar.length > 1) { const j = adimlar.findIndex((a) => a.contains(k)); if (j > -1 && j !== ai) goster(j); }
-              f.reportValidity();
+              const gorunur = [...f.elements].find((x) => x.willValidate && !x.checkValidity() && x.getClientRects().length > 0);
+              if (gorunur) gorunur.reportValidity(); else if (k) k.reportValidity();
               return;
             }
             if (al("website")) return;
